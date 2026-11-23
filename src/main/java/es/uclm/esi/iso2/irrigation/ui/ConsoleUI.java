@@ -1,6 +1,6 @@
-package es.uclm.iso2.irrigation.ui;
+package es.uclm.esi.iso2.irrigation.ui;
 
-import es.uclm.iso2.irrigation.domain.Recommendation;
+import es.uclm.esi.iso2.irrigation.domain.Recommendation;
 
 import java.io.PrintStream;
 import java.time.LocalTime;

@@ -1,9 +1,9 @@
-package es.uclm.iso2.irrigation;
+package es.uclm.esi.iso2.irrigation;
 
-import es.uclm.iso2.irrigation.domain.InvalidSensorDataException;
-import es.uclm.iso2.irrigation.domain.IrrigationAdvisor;
-import es.uclm.iso2.irrigation.domain.SensorData;
-import es.uclm.iso2.irrigation.ui.ConsoleUI;
+import es.uclm.esi.iso2.irrigation.domain.InvalidSensorDataException;
+import es.uclm.esi.iso2.irrigation.domain.IrrigationAdvisor;
+import es.uclm.esi.iso2.irrigation.domain.SensorData;
+import es.uclm.esi.iso2.irrigation.ui.ConsoleUI;
 
 import java.time.LocalTime;
 import java.util.Scanner;

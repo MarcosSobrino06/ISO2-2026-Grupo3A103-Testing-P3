@@ -1,4 +1,4 @@
-package es.uclm.iso2.irrigation.domain;
+package es.uclm.esi.iso2.irrigation.domain;
 
 import java.time.LocalTime;
 

@@ -16,16 +16,27 @@ soil moisture, ambient temperature, rain forecast and time of day.
 
 ## Branches
 
-| Branch | Purpose |
-|--------|---------|
-| `develop` | Program implementation (Step 1) |
-| `hotfix` | JUnit tests and Jacoco/Surefire reports (Step 3), created from `develop` |
+| Branch | Purpose | Status |
+|--------|---------|--------|
+| `feature/step1-implementation` | Program implementation (Step 1) | Integrated into `develop` through Pull Request #1 |
+| `develop` | Main development branch, contains the implementation once PR #1 is merged | Active |
+| `hotfix` | JUnit tests and Jacoco/Surefire reports (Step 3) | To be created by Pair 2 from `develop` |
 
 ---
 
+## Continuous Integration
+Every push and pull request to `main` or `develop` runs `mvn -B verify` on GitHub
+Actions with JDK 21 (`.github/workflows/maven.yml`). Pull requests must not be
+merged with a failing (red) build.
+
+## Design decisions
+All design decisions and assumptions are recorded as ADR entries in
+[`DECISIONS.md`](DECISIONS.md).
+
 ## Requirements
-- Java 17 or later
-- Maven 3.8 or later
+- Java 21 (JDK 21)
+- Maven 3.9 or later
+- JUnit 6 (`org.junit.jupiter:junit-jupiter:6.1.3`, fixed version as in the course slides)
 
 ## Build & run
 ```bash
@@ -47,14 +58,24 @@ Recommendation: Heavy Watering
 mvn clean test
 ```
 - Surefire results: `target/surefire-reports/`
-- Jacoco coverage report: `target/site/jacoco/index.html` (minimum required: 80 %)
+- Jacoco coverage report: `target/site/jacoco/index.html`
+
+### Coverage check (80 %)
+```bash
+mvn clean verify
+```
+The `jacoco:check` goal runs in the `verify` phase and **fails the build** if line or
+branch coverage is below **80 %**. `Main` is excluded from coverage because it only
+wires the UI and the domain and contains no business logic. While there are no tests
+yet, Jacoco skips the check (no execution data); it becomes effective as soon as the
+tests of Step 3 are added.
 
 ---
 
 ## Architecture
 
 ```
-src/main/java/es/uclm/iso2/irrigation/
+src/main/java/es/uclm/esi/iso2/irrigation/
 ├── Main.java                          -> wires UI and domain
 ├── domain/
 │   ├── IrrigationAdvisor.java         -> business rules (method under test)
@@ -93,8 +114,11 @@ Rules are evaluated in this priority order (the first one that matches wins):
 | -  | none of the above | `NO_ACTION` |
 
 ### Assumptions (ambiguities in the statement)
-1. **Critical watering has the highest priority**, since the statement says it
-   must run even during peak solar hours.
+1. **Critical watering has the highest priority over every other rule**, since the
+   statement says it must run even during peak solar hours. This includes rain:
+   with moisture < 10 % and rain forecast, the result is `CRITICAL_WATERING`, not
+   `DO_NOT_WATER`. Reason: below 10 % the plants are at immediate risk, and a forecast
+   does not guarantee the rain will arrive in time (it may be up to 24 h away).
 2. **Emergency drainage goes before the watering rules**: it protects the plants
    from freezing and cannot overlap with them (it needs moisture > 60 %).
 3. **Rain cancels watering**: if rain is forecast and moisture < 40 %, the system
@@ -103,8 +127,20 @@ Rules are evaluated in this priority order (the first one that matches wins):
    affect Critical Watering, Emergency Drainage or Do Not Water.
 5. **Boundaries:** 20 % and 40 % belong to Light Watering; 12:00 is inside peak
    hours and 16:00 is outside.
-6. **Gaps in the statement** (moisture 40-60 %, temperature 5-25 C with no other
-   rule matching) return `NO_ACTION`.
+6. **Gaps in the statement return `NO_ACTION`.** Any combination that matches no rule
+   returns `NO_ACTION`. The cases not covered by the statement are:
+
+   | Case | Example | Result |
+   |------|---------|--------|
+   | 10 <= moisture < 40, no rain, temperature <= 25 | moisture 15 %, 20 C, no rain | `NO_ACTION` |
+   | 40 < moisture <= 60 (any temperature, any rain) | moisture 50 %, 30 C | `NO_ACTION` |
+   | moisture > 60 and temperature >= 5 | moisture 70 %, 10 C | `NO_ACTION` |
+   | moisture = 40 with rain (rule R3 needs < 40, R5 needs no rain) | moisture 40 %, rain | `NO_ACTION` |
+
+   In particular, with **moisture between 10 % and 20 % and temperature <= 25 C**
+   (and no rain), Heavy Watering does not apply because it requires temperature > 25 C,
+   so the result is `NO_ACTION`. The statement only defines watering for hot
+   conditions, so we do not invent extra rules.
 
 ### Input validation
 | Variable | Type | Valid range | Otherwise |
