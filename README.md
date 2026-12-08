@@ -20,7 +20,7 @@ soil moisture, ambient temperature, rain forecast and time of day.
 |--------|---------|--------|
 | `feature/step1-implementation` | Program implementation (Step 1) | Integrated into `develop` through Pull Request #1 |
 | `develop` | Main development branch, contains the implementation once PR #1 is merged | Active |
-| `hotfix` | JUnit tests and Jacoco/Surefire reports (Step 3) | To be created by Pair 2 from `develop` |
+| `hotfix` | JUnit tests and Jacoco/Surefire reports (Step 3) | Active; created by Pair 2 from `develop` |
 
 ---
 
@@ -54,9 +54,68 @@ Recommendation: Heavy Watering
 ```
 
 ## Tests & reports (Step 3)
+
+The JUnit 6 suite implements the test-case design of Step 2
+([`docs/ISO2-2026-Grupo3A103-Testing-P3.pdf`](docs/ISO2-2026-Grupo3A103-Testing-P3.pdf)):
+
+- **Section 6 - Each use:** every unit is exercised at least once (`EU` cases).
+- **Section 7 - Pairwise:** full pairwise sets exactly as designed (`PW` cases).
+- **Section 8 - Decision coverage:** every decision is evaluated true and false (`DC` cases).
+- **Section 5** is an analytical count of the maximum number of combinations, so it
+  does not produce executable tests.
+- **Section 9 (MC/DC)** is intentionally **not** implemented: Step 3 only requires
+  sections 6-8.
+
+All test names, display names and comments are in English. The `Main` class is not
+tested because it only wires the UI and the domain.
+
+### Test cases by unit
+
+| Unit | Method under test | EU | PW | DC | Total |
+|------|-------------------|----|----|----|-------|
+| U1 | `SensorData` constructor | 22 | 162 | 4 | 188 |
+| U2 | `IrrigationAdvisor.recommend` | 12 | 67 | 7 | 86 |
+| U3 | `IrrigationAdvisor.standardWatering` | 12 | 67 | 3 | 82 |
+| U4 | `IrrigationAdvisor.isCriticalWatering` | 12 | 12 | 2 | 26 |
+| U5 | `IrrigationAdvisor.isEmergencyDrainage` | 12 | 67 | 2 | 81 |
+| U6 | `IrrigationAdvisor.isDoNotWater` | 12 | 23 | 2 | 37 |
+| U7 | `IrrigationAdvisor.isHeavyWatering` | 12 | 67 | 2 | 81 |
+| U8 | `IrrigationAdvisor.isLightWatering` | 12 | 67 | 2 | 81 |
+| U9 | `IrrigationAdvisor.isPeakHour` | 9 | 9 | 2 | 20 |
+| U10-U14 | `ConsoleUI` | 38 | - | 3 | 41 |
+| | **Total** | | | | **723** |
+
+Units with a single variable (U4, U9) reuse the each-use set for pairwise coverage,
+and the `ConsoleUI` pairwise set is the same as section 6 (section 7.5 of the design).
+
+### Test files
+
+| File | Units |
+|------|-------|
+| `src/test/java/es/uclm/esi/iso2/irrigation/domain/SensorDataTest.java` | U1 |
+| `src/test/java/es/uclm/esi/iso2/irrigation/domain/IrrigationAdvisorRecommendTest.java` | U2 |
+| `src/test/java/es/uclm/esi/iso2/irrigation/domain/IrrigationAdvisorRulesTest.java` | U3-U9 |
+| `src/test/java/es/uclm/esi/iso2/irrigation/ui/ConsoleUITest.java` | U10-U14 |
+| `src/test/java/es/uclm/esi/iso2/irrigation/support/TestData.java` | Shared test data (`EU`, `PW`, `DC` identifiers) |
+
+### Results
+
 ```bash
-mvn clean test
+mvn clean verify
 ```
+
+- Surefire: **723 tests, 0 failures, 0 errors, 0 skipped**.
+- Jacoco: **100 % line coverage (85/85)** and **100 % branch coverage (64/64)**.
+
+| Class | Lines | Branches |
+|-------|-------|----------|
+| `SensorData` | 16/16 | 14/14 |
+| `IrrigationAdvisor` | 27/27 | 44/44 |
+| `Recommendation` | 12/12 | - |
+| `InvalidSensorDataException` | 2/2 | - |
+| `ConsoleUI` | 28/28 | 6/6 |
+| **Total (Main excluded)** | **85/85** | **64/64** |
+
 - Surefire results: `target/surefire-reports/`
 - Jacoco coverage report: `target/site/jacoco/index.html`
 
@@ -66,9 +125,30 @@ mvn clean verify
 ```
 The `jacoco:check` goal runs in the `verify` phase and **fails the build** if line or
 branch coverage is below **80 %**. `Main` is excluded from coverage because it only
-wires the UI and the domain and contains no business logic. While there are no tests
-yet, Jacoco skips the check (no execution data); it becomes effective as soon as the
-tests of Step 3 are added.
+wires the UI and the domain and contains no business logic.
+
+### Cross-check with section 10 of the Step 2 design
+
+The Step 2 PDF is kept unchanged because it is the design deliverable of Pair 1.
+Its section 10 ("Comments on the results") is cross-checked against the Step 3
+implementation:
+
+| Claim or remark in section 10 | Step 3 result |
+|-------------------------------|---------------|
+| `recommend`: 12 each-use cases, 67 pairwise cases, 7 decision-coverage cases | Confirmed: `EU1-EU12`, `PW1-PW67`, `DC5-DC11` |
+| Each use reaches the 7 decisions and the 7 possible results | Confirmed by the `EU` set |
+| Pairwise reaches the 7 decisions | Confirmed; all 7 results also appear in `PW1-PW66` |
+| Pairwise reaches 14 of 16 dominant conditions | Not re-derived: the dominance analysis belongs to MC/DC, which is out of Step 3 scope |
+| MC/DC needs 14 cases | Not implemented: Step 3 only requires sections 6-8 |
+| 1. The README gap table omits moisture = 40 without rain and temperature <= 25 | Fixed in the gap table above |
+| 2. `readDouble` accepts `NaN` and `SensorData` rejects it later | Confirmed and covered: `U10 acceptsNaN` and the U1 invalid cases |
+| 3. `readTime` accepts seconds | Confirmed and covered: the `13:45:30` case of U12 |
+| 4. `readYesNo` accepts `s` | Confirmed and covered: the `s` case of U11 |
+| 5. `null` is controlled in `recommend` but not in the other public methods | Confirmed and covered: `IllegalArgumentException` in U2, `NullPointerException` in U3-U9 |
+| 6. End of input raises `NoSuchElementException` | Confirmed and covered in U10, U11 and U12 |
+
+Note: 100 % JaCoCo line/branch coverage is **not** evidence of MC/DC; it only shows
+that every line and branch was executed by the suite.
 
 ---
 
@@ -133,6 +213,7 @@ Rules are evaluated in this priority order (the first one that matches wins):
    | Case | Example | Result |
    |------|---------|--------|
    | 10 <= moisture < 40, no rain, temperature <= 25 | moisture 15 %, 20 C, no rain | `NO_ACTION` |
+   | moisture = 40, no rain, temperature <= 25 | moisture 40 %, 20 C, no rain | `NO_ACTION` |
    | 40 < moisture <= 60 (any temperature, any rain) | moisture 50 %, 30 C | `NO_ACTION` |
    | moisture > 60 and temperature >= 5 | moisture 70 %, 10 C | `NO_ACTION` |
    | moisture = 40 with rain (rule R3 needs < 40, R5 needs no rain) | moisture 40 %, rain | `NO_ACTION` |
